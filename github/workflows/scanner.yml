@@ -1,0 +1,39 @@
+name: 915 Scanner
+
+on:
+  schedule:
+    - cron: "45 2 * * 1-5"   # 02:45 UTC = 08:15 IST, Mon-Fri
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = Telegram test only, now = scan immediately, normal = wait until 9:20 and scan"
+        required: true
+        default: test
+        type: choice
+        options: [test, now, normal]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run scanner
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          UPSTOX_ANALYTICS_TOKEN: ${{ secrets.UPSTOX_ANALYTICS_TOKEN }}
+          MIN_TURNOVER_CR: "1"
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "$MODE" = "test" ]; then
+            python scanner.py --test-telegram
+          elif [ "$MODE" = "now" ]; then
+            python scanner.py --now
+          else
+            python scanner.py
+          fi
